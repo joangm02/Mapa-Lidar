@@ -2,124 +2,262 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mapa LiDAR">
 <title>Mapa LiDAR de España</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-  :root{--bg:#fff;--ink:#10131a;--muted:#5b6270;--acc:#00a862}
-  @media (prefers-color-scheme:dark){:root{--bg:#141820;--ink:#e8eaee;--muted:#9aa1ad}}
+  :root{--bg:#0d1117;--panel:rgba(13,17,23,.94);--ink:#e6edf3;--muted:#8b949e;--line:#30363d;--acc:#3fb950;--acc2:#58a6ff}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
-  #map{position:absolute;inset:0}
-  .panel{position:absolute;z-index:1000;top:10px;left:56px;right:10px;max-width:360px;background:var(--bg);
-    border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.25);padding:10px 12px}
-  .panel h1{font-size:16px;margin:0 0 6px}
-  .panel p{margin:4px 0;color:var(--muted);font-size:13px}
-  .row{display:flex;gap:6px;margin-top:8px}
-  .row input{flex:1;min-width:0;font-size:16px;padding:8px;border:1px solid #9995;border-radius:6px;background:transparent;color:var(--ink)}
-  .row button,.toggle{font-size:14px;padding:8px 12px;border:0;border-radius:6px;background:var(--acc);color:#fff;cursor:pointer}
-  label.op{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:8px}
-  label.op input{flex:1}
-  details summary{cursor:pointer;font-size:13px;margin-top:6px}
-  details ul{margin:4px 0 0;padding-left:18px;font-size:13px}
-  .leaflet-popup-content{min-width:240px}
-  .leaflet-popup-content iframe{width:100%;height:120px;border:0;background:#fff}
-  .leaflet-popup-content a{display:block;margin-top:4px}
-  @media(max-width:600px){.panel{left:10px;right:10px;top:auto;bottom:28px;max-width:none;padding:8px 10px}.panel p.hide-m{display:none}}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  #map{position:absolute;inset:0;background:#1b1f24}
+  .leaflet-pane.hill-pane{mix-blend-mode:multiply}
+  .leaflet-container a{color:var(--acc2)}
+  .leaflet-control-attribution{background:rgba(13,17,23,.75)!important;color:var(--muted)!important;font-size:10px}
+  .leaflet-bar a{background:var(--panel);color:var(--ink);border-color:var(--line)}
+  .leaflet-bar a:hover{background:#161b22}
+
+  /* Top bar */
+  .top{position:absolute;z-index:1000;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px;pointer-events:none}
+  .top>*{pointer-events:auto}
+  .brand{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;justify-content:center}
+  .brand b{font-size:14px}.brand span{font-size:11px;color:var(--muted)}
+  form.search{flex:1;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;max-width:420px}
+  form.search input{flex:1;min-width:0;background:transparent;border:0;color:var(--ink);font-size:16px;padding:0 12px}
+  form.search input:focus{outline:none}
+  form.search button,.btn{background:transparent;border:0;color:var(--ink);font-size:15px;padding:0 14px;min-height:44px;cursor:pointer}
+  .btn{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  .btn:focus-visible,form.search button:focus-visible{outline:2px solid var(--acc2)}
+
+  /* Layer panel */
+  .panel{position:absolute;z-index:1000;top:calc(max(10px,env(safe-area-inset-top)) + 58px);right:10px;width:320px;max-height:calc(100% - 140px);overflow:auto;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;backdrop-filter:blur(6px)}
+  .panel h2{font-size:11px;font-weight:600;color:var(--muted);margin:12px 0 6px;letter-spacing:.02em}
+  .panel h2:first-child{margin-top:0}
+  .base{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .base label{border:1px solid var(--line);border-radius:8px;padding:8px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:6px}
+  .base input{accent-color:var(--acc)}
+  .base label:has(input:checked){border-color:var(--acc);background:rgba(63,185,80,.1)}
+  .lyr{border-top:1px solid var(--line);padding:8px 0}
+  .lyr .row{display:flex;align-items:center;gap:8px}
+  .lyr .row label{flex:1;display:flex;align-items:center;gap:8px;cursor:pointer;min-height:32px}
+  .lyr input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+  .lyr small{display:block;color:var(--muted);font-size:11.5px;margin:2px 0 0 26px}
+  .lyr input[type=range]{width:100%;margin:6px 0 0;accent-color:var(--acc)}
+  .lyr .res{font-size:10.5px;color:var(--acc);border:1px solid rgba(63,185,80,.4);border-radius:4px;padding:1px 5px;white-space:nowrap}
+  .lyr.off input[type=range]{display:none}
+  .legend{height:10px;border-radius:3px;margin:6px 0 0 26px}
+  .legend-lbl{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-left:26px}
+  .note{font-size:11.5px;color:var(--muted);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  .note a{color:var(--acc2)}
+
+  /* Status bar */
+  .status{position:absolute;z-index:1000;left:10px;bottom:calc(22px + env(safe-area-inset-bottom));background:var(--panel);border:1px solid var(--line);
+    border-radius:8px;padding:6px 10px;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}
+  .status b{color:var(--ink);font-weight:500}
+
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+  .leaflet-popup-content{margin:12px 14px;min-width:230px;font-size:13px}
+  .pop-h{font:12px ui-monospace,Menlo,monospace;color:var(--muted)}
+  .pop iframe{width:100%;height:90px;border:0;border-radius:6px;background:#fff;margin:6px 0}
+  .pop a{display:block;margin-top:4px}
+
+  #toggle{display:none}
+  @media(max-width:640px){
+    .brand{display:none}
+    #toggle{display:block}
+    .panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62%;border-radius:14px 14px 0 0;
+      padding-bottom:calc(14px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s}
+    .panel.open{transform:none}
+    .status{bottom:calc(26px + env(safe-area-inset-bottom));font-size:11px}
+  }
+  @media(prefers-reduced-motion:reduce){.panel{transition:none}}
 </style>
 </head>
 <body>
 <div id="map"></div>
 
-<div class="panel" id="panel">
-  <h1>Mapa LiDAR de España (PNOA · IGN)</h1>
-  <p class="hide-m">Capas derivadas de la nube de puntos LiDAR del IGN. Cambia de capa con el botón de capas (arriba a la derecha). Toca el mapa para ver la cota del terreno.</p>
-  <form class="row" id="search">
-    <input id="q" placeholder="Buscar lugar (p. ej. Vic, Montserrat)" autocomplete="off">
-    <button type="submit">Ir</button>
+<div class="top">
+  <div class="brand"><b>Mapa LiDAR · España</b><span>PNOA-LiDAR · IGN / CNIG</span></div>
+  <form class="search" id="search">
+    <input id="q" placeholder="Buscar lugar…" autocomplete="off" enterkeyhint="search">
+    <button type="submit" aria-label="Buscar">⌕</button>
   </form>
-  <label class="op">Opacidad capa LiDAR <input type="range" id="op" min="0" max="100" value="85"></label>
-  <details>
-    <summary>Qué es cada capa</summary>
-    <ul>
-      <li><b>Mapa LiDAR</b>: modelo de superficies sombreado con vegetación (verde), edificios (rojo) y agua (azul) clasificados a partir de la nube de puntos. Resolución 2,5 m.</li>
-      <li><b>Relieve (MDT)</b>: modelo digital del terreno, sin edificios ni árboles.</li>
-      <li>Descarga de datos brutos (LAZ, MDT, MDS): Centro de Descargas del CNIG.</li>
-    </ul>
-  </details>
+  <button class="btn" id="locate" aria-label="Mi ubicación">◎</button>
+  <button class="btn" id="toggle">Capas</button>
 </div>
 
+<aside class="panel" id="panel">
+  <h2>Mapa de fondo</h2>
+  <div class="base" id="bases"></div>
+  <h2>Capas LiDAR y relieve</h2>
+  <div id="layers"></div>
+  <div class="note">
+    Fuente: PNOA-LiDAR, IGN · CC BY 4.0 scne.es. Toca el mapa para ver la cota.
+    Datos brutos (nube de puntos LAZ, MDT 50 cm): <a href="https://centrodedescargas.cnig.es/CentroDescargas/modelos-digitales-elevaciones" target="_blank" rel="noopener">Centro de Descargas CNIG</a>.
+  </div>
+</aside>
+
+<div class="status" id="status"><b>—</b></div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
 <script>
 {
   const ATTR = 'CC BY 4.0 <a href="https://www.scne.es">scne.es</a> · IGN';
+  const WMTS = (base, layer, style, fmt) =>
+    `${base}?service=WMTS&request=GetTile&version=1.0.0&Format=image/${fmt||'png'}&layer=${layer}&style=${style}&tilematrixset=GoogleMapsCompatible&TileMatrix={z}&TileRow={y}&TileCol={x}`;
 
-  // ---------- Mapas base ----------
-  const ignBase = L.tileLayer(
-    'https://www.ign.es/wmts/ign-base?service=WMTS&request=GetTile&version=1.0.0&Format=image/png&layer=IGNBaseTodo&style=default&tilematrixset=GoogleMapsCompatible&TileMatrix={z}&TileRow={y}&TileCol={x}',
-    {maxZoom: 19, attribution: ATTR});
-  const pnoa = L.tileLayer('https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{y}.jpeg',
-    {tms: true, maxZoom: 19, attribution: 'PNOA ' + ATTR});
-  const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    {maxZoom: 19, attribution: '© OpenStreetMap'});
+  const map = L.map('map', {center:[40.3,-3.7], zoom:6, minZoom:5, maxZoom:21, zoomControl:false, preferCanvas:true});
+  L.control.zoom({position:'bottomright'}).addTo(map);
+  L.control.scale({imperial:false, position:'bottomright'}).addTo(map);
+  map.createPane('hill').classList.add('hill-pane');
+  map.getPane('hill').style.zIndex = 350;
 
-  // ---------- Capas LiDAR ----------
-  const mapaLidar = L.tileLayer.wms('https://wms-mapa-lidar.idee.es/lidar', {
-    layers: 'EL.GridCoverage', format: 'image/png', transparent: true,
-    version: '1.3.0', maxZoom: 20, attribution: 'Mapa LiDAR ' + ATTR, opacity: .85
+  // ---------- Fondos ----------
+  const bases = [
+    {id:'orto', name:'Ortofoto PNOA', layer:L.tileLayer(WMTS('https://www.ign.es/wmts/pnoa-ma','OI.OrthoimageCoverage','default','jpeg'), {maxNativeZoom:20, maxZoom:21, attribution:'PNOA '+ATTR})},
+    {id:'gris', name:'IGN base gris', layer:L.tileLayer(WMTS('https://www.ign.es/wmts/ign-base','IGNBase-gris','default','png'), {maxNativeZoom:19, maxZoom:21, attribution:ATTR})},
+    {id:'ign',  name:'IGN base', layer:L.tileLayer(WMTS('https://www.ign.es/wmts/ign-base','IGNBaseTodo','default','png'), {maxNativeZoom:19, maxZoom:21, attribution:ATTR})},
+    {id:'mtn',  name:'Topográfico MTN', layer:L.tileLayer(WMTS('https://www.ign.es/wmts/mapa-raster','MTN','default','jpeg'), {maxNativeZoom:20, maxZoom:21, attribution:'MTN '+ATTR})},
+  ];
+
+  // ---------- Capas ----------
+  const wms = (url, layers, o={}) => L.tileLayer.wms(url, Object.assign({layers, format:'image/png', transparent:true, version:'1.3.0', maxZoom:21, attribution:ATTR}, o));
+  const layers = [
+    {id:'hill', name:'Relieve sombreado', res:'MDT', on:true, op:.65,
+      desc:'Sombreado del modelo digital del terreno derivado del LiDAR. Se funde con el fondo (multiplicar).',
+      layer:L.tileLayer(WMTS('https://servicios.idee.es/wmts/mdt','Relieve','Default','png'), {pane:'hill', maxNativeZoom:20, maxZoom:21, attribution:'MDT '+ATTR})},
+    {id:'lidar', name:'Mapa LiDAR clasificado', res:'2,5 m', on:false, op:.9,
+      desc:'Modelo de superficies sombreado con vegetación (verde), edificios (rojo) y agua (azul) clasificados en la nube de puntos.',
+      legend:['#3a8f3a','#c0392b','#2e86c1'], legendLbl:['Vegetación','Edificios','Agua'], legendSteps:true,
+      layer:L.tileLayer(WMTS('https://wmts-mapa-lidar.idee.es/lidar','EL.GridCoverageDSM','default','png'), {maxNativeZoom:20, maxZoom:21, attribution:'Mapa LiDAR '+ATTR})},
+    {id:'hyps', name:'Tintas hipsométricas', res:'MDT', on:false, op:.55,
+      desc:'Elevación del terreno por colores.',
+      legend:['#3b7d3a','#a8c66c','#e8d98a','#c99a5b','#8c5a3c','#f2f2f2'], legendLbl:['Bajo','Alto'],
+      layer:L.tileLayer(WMTS('https://servicios.idee.es/wmts/mdt','EL.ElevationGridCoverage','Elevaciones','png'), {maxNativeZoom:20, maxZoom:21, attribution:'MDT '+ATTR})},
+    {id:'slope', name:'Pendientes', res:'5 m', on:false, op:.6,
+      desc:'Modelo digital de pendientes (MDP05) calculado del MDT LiDAR.',
+      layer:wms('https://wms-pendientes.idee.es/pendientes','MDP05')},
+    {id:'contour', name:'Curvas de nivel', res:'z≥12', on:true, op:.9,
+      desc:'Aparecen al acercarte (zoom 12+).',
+      layer:wms('https://servicios.idee.es/wms-inspire/mdt','EL.ContourLine', {minZoom:12, pane:'overlayPane'})},
+    {id:'spot', name:'Puntos acotados', res:'z≥14', on:false, op:1,
+      desc:'Cotas puntuales del IGN (zoom 14+).',
+      layer:wms('https://servicios.idee.es/wms-inspire/mdt','EL.SpotElevation', {minZoom:14, pane:'overlayPane'})},
+  ];
+
+  // ---------- Estado recordado ----------
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('mapaLidar') || '{}'); } catch(e) {}
+  const save = () => { try {
+    localStorage.setItem('mapaLidar', JSON.stringify({
+      base: curBase.id, layers: Object.fromEntries(layers.map(l => [l.id, {on:l.on, op:l.op}]))
+    })); } catch(e) {} };
+
+  // ---------- UI fondos ----------
+  let curBase = bases.find(b => b.id === saved.base) || bases[0];
+  curBase.layer.addTo(map);
+  const basesEl = document.getElementById('bases');
+  basesEl.innerHTML = bases.map(b =>
+    `<label><input type="radio" name="base" value="${b.id}" ${b===curBase?'checked':''}>${b.name}</label>`).join('');
+  basesEl.addEventListener('change', e => {
+    map.removeLayer(curBase.layer);
+    curBase = bases.find(b => b.id === e.target.value);
+    curBase.layer.addTo(map); curBase.layer.bringToBack(); save();
   });
-  const relieve = L.tileLayer(
-    'https://servicios.idee.es/wmts/mdt?service=WMTS&request=GetTile&version=1.0.0&Format=image/png&layer=EL.ElevationGridCoverage&style=default&tilematrixset=GoogleMapsCompatible&TileMatrix={z}&TileRow={y}&TileCol={x}',
-    {maxZoom: 20, attribution: 'MDT ' + ATTR, opacity: .85});
 
-  const map = L.map('map', {center: [40.2, -3.6], zoom: 6, layers: [ignBase, mapaLidar]});
-
-  L.control.layers(
-    {'Mapa base IGN': ignBase, 'Ortofoto PNOA': pnoa, 'OpenStreetMap': osm},
-    {'Mapa LiDAR (vegetación/edificios)': mapaLidar, 'Relieve MDT': relieve},
-    {collapsed: true}
-  ).addTo(map);
-  L.control.scale({imperial: false}).addTo(map);
-
-  // ---------- Opacidad ----------
-  const op = document.getElementById('op');
-  op.addEventListener('input', () => {
-    const v = op.value / 100;
-    mapaLidar.setOpacity(v); relieve.setOpacity(v);
-  });
-
-  // ---------- Clic: cota del terreno + enlaces ----------
-  map.on('click', e => {
-    const {lat, lng} = e.latlng;
-    const d = 0.0005;
-    const gfi = 'https://servicios.idee.es/wms-inspire/mdt?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo'
-      + '&LAYERS=EL.ElevationGridCoverage&QUERY_LAYERS=EL.ElevationGridCoverage&STYLES='
-      + '&SRS=EPSG:4326&BBOX=' + [lng - d, lat - d, lng + d, lat + d].join(',')
-      + '&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text/html';
-    const iberpix = 'https://www.ign.es/iberpix/visor/?center=' + lng.toFixed(5) + ',' + lat.toFixed(5) + '&zoom=15';
-    const html =
-      '<b>' + lat.toFixed(5) + ', ' + lng.toFixed(5) + '</b>'
-      + '<div style="font-size:12px;margin-top:4px">Cota según el MDT del IGN:</div>'
-      + '<iframe src="' + gfi + '" loading="lazy"></iframe>'
-      + '<a href="https://centrodedescargas.cnig.es/CentroDescargas/modelos-digitales-elevacion" target="_blank" rel="noopener">Descargar datos LiDAR (CNIG) ↗</a>'
-      + '<a href="' + iberpix + '" target="_blank" rel="noopener">Ver en Iberpix (IGN) ↗</a>';
-    L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
-  });
-
-  // ---------- Búsqueda (Nominatim / OSM) ----------
-  document.getElementById('search').addEventListener('submit', async ev => {
-    ev.preventDefault();
-    const q = document.getElementById('q').value.trim();
-    if (!q) return;
-    try {
-      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=es&q=' + encodeURIComponent(q));
-      const j = await r.json();
-      if (j.length) map.setView([+j[0].lat, +j[0].lon], 15);
-      else document.getElementById('q').value = 'No encontrado: ' + q;
-    } catch (err) {
-      document.getElementById('q').value = 'Error de búsqueda';
+  // ---------- UI capas ----------
+  const layersEl = document.getElementById('layers');
+  layers.forEach(l => {
+    if (saved.layers && saved.layers[l.id]) Object.assign(l, saved.layers[l.id]);
+    l.layer.setOpacity(l.op);
+    if (l.on) l.layer.addTo(map);
+    const div = document.createElement('div');
+    div.className = 'lyr' + (l.on ? '' : ' off');
+    let leg = '';
+    if (l.legend) {
+      const bg = l.legendSteps
+        ? `linear-gradient(90deg,${l.legend.map((c,i)=>`${c} ${i*100/l.legend.length}% ${(i+1)*100/l.legend.length}%`).join(',')})`
+        : `linear-gradient(90deg,${l.legend.join(',')})`;
+      leg = `<div class="legend" style="background:${bg}"></div><div class="legend-lbl">${l.legendLbl.map(t=>`<span>${t}</span>`).join('')}</div>`;
     }
+    div.innerHTML = `<div class="row"><label><input type="checkbox" ${l.on?'checked':''}>${l.name}</label><span class="res">${l.res}</span></div>
+      <small>${l.desc}</small>${leg}
+      <input type="range" min="0" max="100" value="${Math.round(l.op*100)}" aria-label="Opacidad ${l.name}">`;
+    div.querySelector('input[type=checkbox]').addEventListener('change', e => {
+      l.on = e.target.checked; div.classList.toggle('off', !l.on);
+      l.on ? l.layer.addTo(map) : map.removeLayer(l.layer); save();
+    });
+    div.querySelector('input[type=range]').addEventListener('input', e => {
+      l.op = e.target.value / 100; l.layer.setOpacity(l.op); save();
+    });
+    layersEl.appendChild(div);
   });
+
+  // ---------- Panel móvil ----------
+  const panel = document.getElementById('panel');
+  document.getElementById('toggle').addEventListener('click', () => panel.classList.toggle('open'));
+  map.on('click', () => panel.classList.remove('open'));
+
+  // ---------- Coordenadas + UTM ----------
+  const status = document.getElementById('status');
+  const utm = (lat, lng) => {
+    const zone = lng < -6 ? 29 : lng < 0 ? 30 : 31;
+    if (lat < 34) return null; // Canarias: otra zona (28N)
+    try {
+      const [x, y] = proj4('EPSG:4326', `+proj=utm +zone=${zone} +ellps=GRS80 +units=m +no_defs`, [lng, lat]);
+      return `UTM ${zone}N  X ${Math.round(x)}  Y ${Math.round(y)}`;
+    } catch(e) { return null; }
+  };
+  const showCoords = ll => {
+    const u = utm(ll.lat, ll.lng);
+    status.innerHTML = `<b>${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</b>${u ? '<br>' + u : ''}<br>zoom ${map.getZoom()}`;
+  };
+  map.on('mousemove', e => showCoords(e.latlng));
+  map.on('moveend', () => showCoords(map.getCenter()));
+  showCoords(map.getCenter());
+
+  // ---------- Clic: cota ----------
+  map.on('click', e => {
+    const {lat, lng} = e.latlng, d = 0.0003;
+    const gfi = 'https://servicios.idee.es/wms-inspire/mdt?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo'
+      + '&LAYERS=EL.ElevationGridCoverage&QUERY_LAYERS=EL.ElevationGridCoverage&STYLES=&SRS=EPSG:4326'
+      + '&BBOX=' + [lng-d, lat-d, lng+d, lat+d].join(',') + '&WIDTH=101&HEIGHT=101&X=50&Y=50&INFO_FORMAT=text/html';
+    const u = utm(lat, lng);
+    L.popup({maxWidth:300}).setLatLng(e.latlng).setContent(
+      `<div class="pop"><div class="pop-h">${lat.toFixed(6)}, ${lng.toFixed(6)}${u ? '<br>' + u : ''}</div>
+       <iframe src="${gfi}" loading="lazy" title="Cota"></iframe>
+       <a href="https://centrodedescargas.cnig.es/CentroDescargas/modelos-digitales-elevaciones" target="_blank" rel="noopener">Descargar LiDAR de la zona (CNIG) ↗</a>
+       <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div>`
+    ).openOn(map);
+  });
+
+  // ---------- Búsqueda ----------
+  const q = document.getElementById('q');
+  document.getElementById('search').addEventListener('submit', async ev => {
+    ev.preventDefault(); q.blur();
+    const t = q.value.trim(); if (!t) return;
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=es&q=' + encodeURIComponent(t));
+      const j = await r.json();
+      if (j.length) {
+        const b = j[0].boundingbox.map(Number);
+        map.fitBounds([[b[0], b[2]], [b[1], b[3]]], {maxZoom:16});
+      } else { q.value = ''; q.placeholder = 'No encontrado'; }
+    } catch(e) { q.value = ''; q.placeholder = 'Error de búsqueda'; }
+  });
+
+  // ---------- Mi ubicación ----------
+  let me;
+  document.getElementById('locate').addEventListener('click', () => map.locate({setView:true, maxZoom:16}));
+  map.on('locationfound', e => {
+    if (me) map.removeLayer(me);
+    me = L.circleMarker(e.latlng, {radius:7, color:'#fff', weight:2, fillColor:'#58a6ff', fillOpacity:1}).addTo(map);
+  });
+  map.on('locationerror', () => { status.innerHTML = '<b>No se pudo obtener la ubicación</b>'; });
 }
 </script>
 </body>
