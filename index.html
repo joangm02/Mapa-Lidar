@@ -144,6 +144,12 @@
     {id:'contour', name:'Curvas de nivel', res:'z≥12', on:true, op:.9,
       desc:'Aparecen al acercarte (zoom 12+).',
       layer:wms('https://servicios.idee.es/wms-inspire/mdt','EL.ContourLine', {minZoom:12, pane:'overlayPane'})},
+    {id:'parcel', name:'Parcelas catastrales', res:'z≥15', on:false, op:1,
+      desc:'Límites de parcela y referencia catastral (Dirección General del Catastro). Aparecen al acercarte.',
+      layer:wms('https://ovc.catastro.meh.es/cartografia/INSPIRE/spadgcwms.aspx','CP.CadastralParcel', {minZoom:15, pane:'overlayPane', attribution:'<a href="https://www.sedecatastro.gob.es/">D.G. del Catastro</a>'})},
+    {id:'build', name:'Edificios catastro', res:'z≥16', on:false, op:.8,
+      desc:'Huella de los edificios según el Catastro.',
+      layer:wms('https://ovc.catastro.meh.es/cartografia/INSPIRE/spadgcwms.aspx','BU.Building', {minZoom:16, pane:'overlayPane', attribution:'<a href="https://www.sedecatastro.gob.es/">D.G. del Catastro</a>'})},
     {id:'spot', name:'Puntos acotados', res:'z≥14', on:false, op:1,
       desc:'Cotas puntuales del IGN (zoom 14+).',
       layer:wms('https://servicios.idee.es/wms-inspire/mdt','EL.SpotElevation', {minZoom:14, pane:'overlayPane'})},
@@ -231,9 +237,32 @@
       `<div class="pop"><div class="pop-h">${lat.toFixed(6)}, ${lng.toFixed(6)}${u ? '<br>' + u : ''}</div>
        <iframe src="${gfi}" loading="lazy" title="Cota"></iframe>
        <a href="https://centrodedescargas.cnig.es/CentroDescargas/modelos-digitales-elevaciones" target="_blank" rel="noopener">Descargar LiDAR de la zona (CNIG) ↗</a>
+       <div id="rc" class="pop-h">Catastro: buscando…</div>
        <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div>`
     ).openOn(map);
+    catastro(lat, lng);
   });
+
+  // ---------- Referencia catastral del punto ----------
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function catastro(lat, lng) {
+    const url = 'https://ovc.catastro.meh.es/ovcservweb/ovcswlocalizacionrc/ovccoordenadas.asmx/Consulta_RCCOOR'
+      + `?SRS=EPSG:4326&Coordenada_X=${lng}&Coordenada_Y=${lat}`;
+    const el = () => document.getElementById('rc');
+    try {
+      const xml = new DOMParser().parseFromString(await (await fetch(url)).text(), 'text/xml');
+      const pc1 = xml.getElementsByTagName('pc1')[0]?.textContent, pc2 = xml.getElementsByTagName('pc2')[0]?.textContent;
+      const dir = xml.getElementsByTagName('ldt')[0]?.textContent || '';
+      if (!el()) return;
+      if (pc1 && pc2) {
+        const rc = pc1 + pc2;
+        el().innerHTML = `Ref. catastral: <b>${esc(rc)}</b>${dir ? '<br>' + esc(dir) : ''}
+          <a href="https://www1.sedecatastro.gob.es/Cartografia/mapa.aspx?refcat=${encodeURIComponent(rc)}" target="_blank" rel="noopener">Ver parcela en la Sede del Catastro ↗</a>`;
+      } else el().textContent = 'Catastro: sin parcela en este punto';
+    } catch(e) {
+      if (el()) el().innerHTML = `<a href="${url}" target="_blank" rel="noopener">Consultar referencia catastral ↗</a>`;
+    }
+  }
 
   // ---------- Búsqueda ----------
   const q = document.getElementById('q');
